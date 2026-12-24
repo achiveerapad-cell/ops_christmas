@@ -1,0 +1,1445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Warm Holiday Wishes — Ops Ex &amp; Logs</title>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Great+Vibes&family=Montserrat:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- QRCode.js for client-side QR generation (with clean fallback) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <style>
+    :root {
+      --forest-glow: #15422b;
+      --forest-mid: #0b281a;
+      --forest-edge: #06140d;
+      --gold-bright: #fff4c8;
+      --gold-light: #f2d680;
+      --gold-mid: #d4af37;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100vh;
+      overflow-x: hidden;
+      background: radial-gradient(ellipse at 50% 35%, var(--forest-glow) 0%, var(--forest-mid) 52%, var(--forest-edge) 100%);
+      color: var(--gold-bright);
+      font-family: "Cormorant Garamond", Georgia, serif;
+    }
+
+    /* Subtle paper grain overlay */
+    .paper-grain {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      opacity: 0.14;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+      mix-blend-mode: overlay;
+    }
+
+    /* Full-screen snow & twinkling gold stars */
+    #snowCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    /* Tap sparkle burst canvas */
+    #burstCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 50;
+      pointer-events: none;
+    }
+
+    /* Top-right utility buttons */
+    .controls-bar {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      z-index: 60;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .ctrl-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 13px;
+      border-radius: 9999px;
+      border: 1px solid rgba(212, 175, 55, 0.55);
+      background: rgba(6, 20, 13, 0.84);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: var(--gold-light);
+      font-family: "Montserrat", sans-serif;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+      transition: all 0.22s ease;
+    }
+
+    .ctrl-btn:hover {
+      background: rgba(212, 175, 55, 0.2);
+      border-color: var(--gold-bright);
+      transform: translateY(-1px);
+    }
+
+    /* Stage transitions with subtle 3D depth */
+    .stage {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 16px;
+      perspective: 1200px;
+      transition: opacity 0.8s ease, transform 0.85s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.8s ease;
+    }
+
+    .stage.hidden-stage {
+      opacity: 0;
+      transform: scale(0.92) rotateX(6deg);
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    /* ==================== STAGE 1: SHAKING ENVELOPE ==================== */
+    .heading-wrap {
+      text-align: center;
+      margin-bottom: clamp(16px, 3.2vh, 28px);
+      z-index: 12;
+    }
+
+    .heading-script {
+      font-family: "Great Vibes", cursive;
+      font-size: clamp(38px, 7.6vw, 60px);
+      line-height: 1.05;
+      margin: 0;
+      background: linear-gradient(180deg, #fff7d6 0%, #ebd078 52%, #b68922 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      filter: drop-shadow(0 3px 12px rgba(0, 0, 0, 0.65));
+    }
+
+    .heading-sub {
+      font-family: "Cormorant Garamond", Georgia, serif;
+      font-style: italic;
+      font-size: clamp(20px, 4.2vw, 28px);
+      color: var(--gold-light);
+      margin-top: 2px;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+    }
+
+    .envelope-row {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      max-width: 640px;
+    }
+
+    /* Curved golden vibration arcs on both sides */
+    .vibe-arcs {
+      position: relative;
+      width: clamp(30px, 7vw, 56px);
+      height: clamp(130px, 28vw, 210px);
+      flex-shrink: 0;
+      pointer-events: none;
+    }
+
+    .vibe-arcs.right {
+      transform: scaleX(-1);
+    }
+
+    .vibe-arc {
+      stroke: var(--gold-light);
+      stroke-width: 2.6;
+      stroke-linecap: round;
+      fill: none;
+      opacity: 0;
+      animation: vibePulse 2.6s ease-in-out infinite;
+    }
+
+    .vibe-arc.a2 { animation-delay: 0.14s; }
+    .vibe-arc.a3 { animation-delay: 0.28s; }
+
+    @keyframes vibePulse {
+      0%, 50%, 100% { opacity: 0; transform: translateX(0); }
+      58% { opacity: 0.95; transform: translateX(-3px); }
+      70% { opacity: 0.3; transform: translateX(-8px); }
+      82% { opacity: 0.85; transform: translateX(-2px); }
+      94% { opacity: 0; transform: translateX(-9px); }
+    }
+
+    /* Painterly envelope artwork with playful shake */
+    .envelope-card {
+      position: relative;
+      width: min(82vw, 460px);
+      aspect-ratio: 4 / 3;
+      border-radius: 10px;
+      overflow: hidden;
+      cursor: pointer;
+      box-shadow:
+        0 26px 60px rgba(0, 0, 0, 0.72),
+        0 0 0 1px rgba(242, 214, 128, 0.38);
+      animation: envelopeShake 2.6s ease-in-out infinite;
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.55s ease;
+      transform-style: preserve-3d;
+    }
+
+    .envelope-card:hover:not(.opening) {
+      animation: envelopeShakeHover 0.45s ease-in-out infinite;
+    }
+
+    .envelope-card.opening {
+      animation: none !important;
+      transform: scale(1.1) rotateX(22deg) translateY(-18px);
+      opacity: 0;
+    }
+
+    .envelope-card img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+
+    @keyframes envelopeShake {
+      0%, 52%, 100% { transform: rotate(-2deg) translate(0, 0); }
+      56% { transform: rotate(-4.8deg) translate(-3px, -1px); }
+      60% { transform: rotate(1.2deg) translate(3px, 1px); }
+      64% { transform: rotate(-4.2deg) translate(-2px, 0); }
+      68% { transform: rotate(0.4deg) translate(2px, -1px); }
+      72% { transform: rotate(-3.4deg) translate(-1px, 1px); }
+      76% { transform: rotate(-1.2deg) translate(1px, 0); }
+      80% { transform: rotate(-2deg) translate(0, 0); }
+    }
+
+    @keyframes envelopeShakeHover {
+      0%, 100% { transform: rotate(-2deg) scale(1.02); }
+      25% { transform: rotate(-4.4deg) scale(1.02); }
+      75% { transform: rotate(0.6deg) scale(1.02); }
+    }
+
+    /* CTA Area */
+    .cta-area {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      margin-top: clamp(18px, 3.4vh, 28px);
+      z-index: 12;
+    }
+
+    .open-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 13px 34px;
+      border-radius: 9999px;
+      border: 1.5px solid #fff4c8;
+      background: linear-gradient(120deg, #b68922 0%, #f5dc8c 38%, #fff4c8 52%, #d4af37 72%, #ad7f19 100%);
+      background-size: 220% auto;
+      color: #0d2418;
+      font-family: "Montserrat", sans-serif;
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.52), 0 0 26px rgba(242, 214, 128, 0.42);
+      animation: shimmerBtn 3.2s linear infinite;
+      transition: transform 0.25s ease;
+    }
+
+    .open-btn:hover {
+      transform: translateY(-2px) scale(1.03);
+    }
+
+    @keyframes shimmerBtn {
+      0% { background-position: 0% center; }
+      100% { background-position: 220% center; }
+    }
+
+    .cta-subrow {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-family: "Montserrat", sans-serif;
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(242, 214, 128, 0.88);
+    }
+
+    .scan-link-btn {
+      background: none;
+      border: none;
+      padding: 0;
+      color: var(--gold-bright);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      font: inherit;
+      letter-spacing: inherit;
+      text-transform: inherit;
+      cursor: pointer;
+    }
+
+    /* ==================== STAGE 2: REVEALED HOLIDAY CARD ==================== */
+    #cardStage {
+      padding: 14px;
+    }
+
+    .card-frame {
+      position: relative;
+      width: min(94vw, 560px);
+      max-height: 92vh;
+      aspect-ratio: 3 / 4;
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow:
+        0 30px 76px rgba(0, 0, 0, 0.76),
+        0 0 0 1px rgba(242, 214, 128, 0.38);
+      background: var(--forest-mid);
+      transform-origin: center center;
+      transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.8s ease;
+    }
+
+    .stage.hidden-stage .card-frame {
+      transform: scale(0.9) rotateY(-8deg);
+      opacity: 0;
+    }
+
+    .card-frame img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+
+    /* Subtle warm lantern & village window glow pulse over artwork */
+    .warm-glow-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 24% 83%, rgba(255, 214, 110, 0.2) 0%, transparent 17%),
+        radial-gradient(circle at 46% 84%, rgba(255, 214, 110, 0.16) 0%, transparent 14%),
+        radial-gradient(circle at 67% 82%, rgba(255, 214, 110, 0.18) 0%, transparent 16%),
+        radial-gradient(circle at 80% 84%, rgba(255, 214, 110, 0.22) 0%, transparent 19%);
+      animation: lanternPulse 3.6s ease-in-out infinite alternate;
+      mix-blend-mode: screen;
+    }
+
+    @keyframes lanternPulse {
+      0% { opacity: 0.45; }
+      50% { opacity: 0.95; }
+      100% { opacity: 0.65; }
+    }
+
+    /* QR Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(4, 14, 9, 0.84);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.28s ease, visibility 0.28s ease;
+    }
+
+    .modal-backdrop.open {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .modal-card {
+      position: relative;
+      width: min(92vw, 370px);
+      background: linear-gradient(160deg, #143f29 0%, #06140d 100%);
+      border: 1.5px solid var(--gold-mid);
+      border-radius: 16px;
+      padding: 28px 24px 24px;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
+    }
+
+    .modal-close {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: 1px solid rgba(212, 175, 55, 0.45);
+      background: rgba(6, 20, 13, 0.7);
+      color: var(--gold-light);
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .qr-box {
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 212px;
+      min-height: 212px;
+      margin: 14px auto;
+      border: 3px solid var(--gold-mid);
+      color: #06140d;
+      font-family: "Montserrat", sans-serif;
+      font-size: 11px;
+      word-break: break-all;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%) translateY(18px);
+      background: rgba(6, 20, 13, 0.96);
+      border: 1px solid var(--gold-mid);
+      color: var(--gold-light);
+      padding: 10px 20px;
+      border-radius: 9999px;
+      font-family: "Montserrat", sans-serif;
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      z-index: 120;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.28s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .envelope-card, .vibe-arc, .open-btn, .warm-glow-overlay {
+        animation: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="paper-grain"></div>
+  <canvas id="snowCanvas"></canvas>
+  <canvas id="burstCanvas"></canvas>
+
+  <!-- Floating Controls -->
+  <div class="controls-bar">
+    <button id="musicBtn" class="ctrl-btn" type="button" aria-label="Toggle music-box chimes">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M9 18V5l12-2v13"></path>
+        <circle cx="6" cy="18" r="3"></circle>
+        <circle cx="18" cy="16" r="3"></circle>
+      </svg>
+      <span id="musicLabel">Music: Off</span>
+    </button>
+
+    <button id="replayBtn" class="ctrl-btn hidden" type="button" aria-label="Replay envelope flow">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+        <path d="M3 3v5h5"></path>
+      </svg>
+      <span>Replay</span>
+    </button>
+
+    <button id="qrBtn" class="ctrl-btn" type="button" aria-label="Open QR code modal">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <rect x="3" y="3" width="7" height="7"></rect>
+        <rect x="14" y="3" width="7" height="7"></rect>
+        <rect x="3" y="14" width="7" height="7"></rect>
+        <path d="M14 14h3v3h-3zM20 14v3M14 20h6"></path>
+      </svg>
+      <span>QR Code</span>
+    </button>
+  </div>
+
+  <!-- ==================== STAGE 1: SHAKING ENVELOPE ==================== -->
+  <main id="envelopeStage" class="stage">
+    <div class="heading-wrap">
+      <h1 class="heading-script">Warm Holiday Wishes</h1>
+      <div class="heading-sub">from Ops Ex &amp; Logs</div>
+    </div>
+
+    <div class="envelope-row">
+      <svg class="vibe-arcs left" viewBox="0 0 60 200" aria-hidden="true">
+        <path class="vibe-arc a1" d="M48 52 Q26 100 48 148" />
+        <path class="vibe-arc a2" d="M34 34 Q8 100 34 166" />
+        <path class="vibe-arc a3" d="M20 18 Q-6 100 20 182" />
+      </svg>
+
+      <div id="envelopeCard" class="envelope-card" role="button" tabindex="0" aria-label="Tap to open letter from Ops Ex & Logs">
+        <!--
+          CUSTOM ARTWORK SWAP:
+          To replace the procedurally generated envelope artwork with your own image,
+          set src="data:image/jpeg;base64,..." (or remove the canvas generator call for envelopeImg).
+        -->
+        <img id="envelopeImg" alt="Burgundy wax-sealed holiday envelope from Ops Ex & Logs" />
+      </div>
+
+      <svg class="vibe-arcs right" viewBox="0 0 60 200" aria-hidden="true">
+        <path class="vibe-arc a1" d="M48 52 Q26 100 48 148" />
+        <path class="vibe-arc a2" d="M34 34 Q8 100 34 166" />
+        <path class="vibe-arc a3" d="M20 18 Q-6 100 20 182" />
+      </svg>
+    </div>
+
+    <div class="cta-area">
+      <button id="openBtn" class="open-btn" type="button">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+          <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
+        </svg>
+        <span>Tap to Open Letter</span>
+      </button>
+
+      <div class="cta-subrow">
+        <button id="scanQrInlineBtn" class="scan-link-btn" type="button">Scan QR</button>
+        <span>•</span>
+        <span>Tap to Open</span>
+      </div>
+    </div>
+  </main>
+
+  <!-- ==================== STAGE 2: REVEALED HOLIDAY CARD ==================== -->
+  <section id="cardStage" class="stage hidden-stage" aria-label="Revealed Holiday Card">
+    <div class="card-frame">
+      <!--
+        CUSTOM ARTWORK SWAP:
+        To replace the procedurally generated holiday card artwork with your own image,
+        set src="data:image/jpeg;base64,..." (or remove the canvas generator call for cardImg).
+      -->
+      <img id="cardImg" alt="Merry Christmas & Happy New Year card from Ops Ex & Logs" />
+      <div class="warm-glow-overlay" aria-hidden="true"></div>
+    </div>
+  </section>
+
+  <!-- ==================== QR CODE MODAL ==================== -->
+  <div id="qrModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="qrTitle">
+    <div class="modal-card">
+      <button id="closeQrBtn" class="modal-close" type="button" aria-label="Close QR modal">&times;</button>
+      <div style="font-family:'Montserrat',sans-serif;font-size:10px;letter-spacing:0.22em;text-transform:uppercase;color:var(--gold-light);">Share Card</div>
+      <h2 id="qrTitle" style="font-family:'Cormorant Garamond',serif;font-size:26px;font-weight:600;color:var(--gold-bright);margin:4px 0 0;">Scan to Open Letter</h2>
+      <div id="qrcodeContainer" class="qr-box"></div>
+      <p style="font-family:'Montserrat',sans-serif;font-size:11px;color:#d8e6dd;line-height:1.5;margin:0 0 14px;">
+        Scan with a phone camera to open the <strong>Ops Ex &amp; Logs</strong> holiday card.
+      </p>
+      <button id="copyLinkBtn" class="ctrl-btn" type="button" style="background:rgba(212,175,55,0.2);">Copy Link</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast">Link copied!</div>
+
+  <script>
+    (function () {
+      /* ======================================================================
+         OFFSCREEN PAINTERLY ARTWORK GENERATORS (ZERO EXTERNAL IMAGE FILES)
+         ====================================================================== */
+
+      function drawHollyCluster(ctx, x, y, scale, angle) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(angle);
+        ctx.scale(scale, scale);
+
+        // Pine needles
+        ctx.strokeStyle = "#1d4b31";
+        ctx.lineWidth = 3;
+        for (let i = -3; i <= 3; i++) {
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(i * 12 + 24, -46 + Math.abs(i) * 5);
+          ctx.stroke();
+        }
+
+        // Holly leaves
+        const leaves = [
+          { rot: -0.75, tx: -10, ty: -6 },
+          { rot: 0.75, tx: 10, ty: -6 },
+          { rot: -1.25, tx: -16, ty: 14 },
+          { rot: 1.25, tx: 16, ty: 14 }
+        ];
+        for (const lf of leaves) {
+          ctx.save();
+          ctx.translate(lf.tx, lf.ty);
+          ctx.rotate(lf.rot);
+          const lg = ctx.createLinearGradient(0, 0, 0, -48);
+          lg.addColorStop(0, "#19432b");
+          lg.addColorStop(0.55, "#2f6e46");
+          lg.addColorStop(1, "#4c9160");
+          ctx.fillStyle = lg;
+          ctx.strokeStyle = "#d9b452";
+          ctx.lineWidth = 1.1;
+
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.quadraticCurveTo(-18, -12, -10, -22);
+          ctx.quadraticCurveTo(-22, -30, -9, -38);
+          ctx.quadraticCurveTo(-14, -46, 0, -54);
+          ctx.quadraticCurveTo(14, -46, 9, -38);
+          ctx.quadraticCurveTo(22, -30, 10, -22);
+          ctx.quadraticCurveTo(18, -12, 0, 0);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Crimson berries
+        const berries = [
+          [-7, 4, 6.5], [7, 4, 6.5], [0, -2, 7.5], [-13, -3, 5], [13, -3, 5]
+        ];
+        for (const [bx, by, br] of berries) {
+          const bg = ctx.createRadialGradient(bx - br * 0.35, by - br * 0.35, 1, bx, by, br);
+          bg.addColorStop(0, "#ff7b7b");
+          bg.addColorStop(0.55, "#b81d28");
+          bg.addColorStop(1, "#58080e");
+          ctx.fillStyle = bg;
+          ctx.beginPath();
+          ctx.arc(bx, by, br, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+
+      function drawGoldFiligreeCorner(ctx, x, y, sx, sy) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(sx, sy);
+        ctx.strokeStyle = "#e6c667";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(0, 75);
+        ctx.bezierCurveTo(0, 24, 24, 0, 75, 0);
+        ctx.stroke();
+
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(14, 52);
+        ctx.quadraticCurveTo(26, 26, 52, 14);
+        ctx.stroke();
+
+        ctx.fillStyle = "#f2d680";
+        ctx.beginPath();
+        ctx.arc(64, 18, 3, 0, Math.PI * 2);
+        ctx.arc(18, 64, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function generateEnvelopeDataURL() {
+        const c = document.createElement("canvas");
+        c.width = 1200;
+        c.height = 900;
+        const ctx = c.getContext("2d");
+
+        // Rich burgundy paper base
+        const bg = ctx.createLinearGradient(0, 0, c.width, c.height);
+        bg.addColorStop(0, "#8f1d27");
+        bg.addColorStop(0.5, "#74141d");
+        bg.addColorStop(1, "#4d0b12");
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, c.width, c.height);
+
+        // Subtle paper grain
+        for (let i = 0; i < 6500; i++) {
+          const x = Math.random() * c.width;
+          const y = Math.random() * c.height;
+          ctx.fillStyle = i % 2 === 0 ? "rgba(255,220,180,0.03)" : "rgba(0,0,0,0.06)";
+          ctx.fillRect(x, y, 2, 2);
+        }
+
+        // Gold double border
+        ctx.strokeStyle = "#d9b452";
+        ctx.lineWidth = 4;
+        ctx.strokeRect(28, 28, c.width - 56, c.height - 56);
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(42, 42, c.width - 84, c.height - 84);
+
+        // Envelope flap creases
+        ctx.strokeStyle = "rgba(242, 214, 128, 0.55)";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(28, 28);
+        ctx.lineTo(600, 505);
+        ctx.lineTo(1172, 28);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(28, 872);
+        ctx.lineTo(545, 460);
+        ctx.moveTo(1172, 872);
+        ctx.lineTo(655, 460);
+        ctx.stroke();
+
+        // Corner filigree & holly
+        drawGoldFiligreeCorner(ctx, 56, 56, 1, 1);
+        drawGoldFiligreeCorner(ctx, c.width - 56, 56, -1, 1);
+        drawGoldFiligreeCorner(ctx, 56, c.height - 56, 1, -1);
+        drawGoldFiligreeCorner(ctx, c.width - 56, c.height - 56, -1, -1);
+
+        drawHollyCluster(ctx, 118, 118, 1.35, 2.35);
+        drawHollyCluster(ctx, c.width - 118, 118, 1.35, -2.35);
+        drawHollyCluster(ctx, 118, c.height - 118, 1.35, 0.78);
+        drawHollyCluster(ctx, c.width - 118, c.height - 118, 1.35, -0.78);
+
+        // Flap greeting text
+        ctx.save();
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#f4d786";
+        ctx.shadowColor = "rgba(0,0,0,0.55)";
+        ctx.shadowBlur = 10;
+        ctx.font = "italic 600 58px 'Great Vibes', Georgia, serif";
+        ctx.fillText("Warm Holiday Wishes", 600, 178);
+        ctx.font = "italic 500 42px 'Cormorant Garamond', Georgia, serif";
+        ctx.fillText("from Ops Ex & Logs", 600, 234);
+        ctx.restore();
+
+        // Sparkles around wax seal
+        for (let i = 0; i < 42; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const dist = 120 + Math.random() * 190;
+          const sx = 600 + Math.cos(ang) * dist;
+          const sy = 485 + Math.sin(ang) * dist * 0.72;
+          ctx.fillStyle = `rgba(255, 240, 185, ${0.25 + Math.random() * 0.65})`;
+          ctx.beginPath();
+          ctx.arc(sx, sy, 1.5 + Math.random() * 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Embossed wax seal
+        ctx.save();
+        ctx.translate(600, 485);
+        ctx.shadowColor = "rgba(0,0,0,0.65)";
+        ctx.shadowBlur = 24;
+        ctx.shadowOffsetY = 10;
+
+        const sealGrad = ctx.createRadialGradient(-28, -32, 18, 0, 0, 128);
+        sealGrad.addColorStop(0, "#d63844");
+        sealGrad.addColorStop(0.6, "#9e1c26");
+        sealGrad.addColorStop(1, "#5c0b12");
+        ctx.fillStyle = sealGrad;
+
+        ctx.beginPath();
+        const lobes = 14;
+        for (let i = 0; i <= lobes * 10; i++) {
+          const t = (i / (lobes * 10)) * Math.PI * 2;
+          const r = 108 + Math.sin(t * lobes) * 9 + Math.cos(t * 5) * 4;
+          const px = Math.cos(t) * r;
+          const py = Math.sin(t) * r;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.shadowColor = "transparent";
+        ctx.strokeStyle = "rgba(255, 210, 130, 0.45)";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, 82, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = "#f5d787";
+        ctx.textAlign = "center";
+        ctx.font = "700 32px 'Cormorant Garamond', Georgia, serif";
+        ctx.fillText("OPS EX", 0, -8);
+        ctx.font = "italic 600 24px 'Cormorant Garamond', Georgia, serif";
+        ctx.fillText("&", 0, 18);
+        ctx.font = "700 32px 'Cormorant Garamond', Georgia, serif";
+        ctx.fillText("LOGS", 0, 48);
+        ctx.restore();
+
+        return c.toDataURL("image/jpeg", 0.92);
+      }
+
+      function drawPineTree(ctx, x, y, h, w, withLights) {
+        ctx.save();
+        ctx.fillStyle = "#3b2314";
+        ctx.fillRect(x - w * 0.1, y - h * 0.12, w * 0.2, h * 0.14);
+
+        const tiers = 4;
+        for (let t = 0; t < tiers; t++) {
+          const ty = y - h * 0.12 - t * (h * 0.18);
+          const tw = w * (0.55 - t * 0.11);
+          const th = h * 0.32;
+          const tg = ctx.createLinearGradient(x - tw, ty - th, x + tw, ty);
+          tg.addColorStop(0, "#123320");
+          tg.addColorStop(0.6, "#215436");
+          tg.addColorStop(1, "#356e4a");
+          ctx.fillStyle = tg;
+          ctx.beginPath();
+          ctx.moveTo(x, ty - th);
+          ctx.lineTo(x + tw, ty);
+          ctx.lineTo(x - tw, ty);
+          ctx.closePath();
+          ctx.fill();
+
+          // Snow cap
+          ctx.fillStyle = "rgba(242, 248, 245, 0.88)";
+          ctx.beginPath();
+          ctx.moveTo(x, ty - th);
+          ctx.lineTo(x + tw * 0.52, ty - th * 0.45);
+          ctx.lineTo(x + tw * 0.18, ty - th * 0.38);
+          ctx.lineTo(x, ty - th * 0.55);
+          ctx.lineTo(x - tw * 0.18, ty - th * 0.38);
+          ctx.lineTo(x - tw * 0.52, ty - th * 0.45);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        if (withLights) {
+          for (let i = 0; i < 20; i++) {
+            const lx = x + (Math.random() - 0.5) * w * 0.65;
+            const ly = y - h * 0.18 - Math.random() * h * 0.66;
+            ctx.fillStyle = i % 3 === 0 ? "#fff5c2" : i % 3 === 1 ? "#ffd166" : "#ff7b7b";
+            ctx.beginPath();
+            ctx.arc(lx, ly, 2.4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
+
+      function drawVillageHouse(ctx, x, y, w, h, roofShift) {
+        ctx.save();
+        // Walls
+        ctx.fillStyle = "#e7d7bd";
+        ctx.fillRect(x, y - h, w, h);
+
+        // Timber framing
+        ctx.strokeStyle = "#4d2c19";
+        ctx.lineWidth = 4;
+        ctx.strokeRect(x, y - h, w, h);
+        ctx.beginPath();
+        ctx.moveTo(x, y - h * 0.5);
+        ctx.lineTo(x + w, y - h * 0.5);
+        ctx.moveTo(x + w * 0.5, y - h);
+        ctx.lineTo(x + w * 0.5, y);
+        ctx.stroke();
+
+        // Glowing mullioned windows
+        const cols = 2;
+        const rows = 2;
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const wx = x + w * (0.18 + c * 0.46);
+            const wy = y - h * (0.82 - r * 0.44);
+            const ww = w * 0.2;
+            const wh = h * 0.22;
+            const wg = ctx.createRadialGradient(wx + ww / 2, wy + wh / 2, 2, wx + ww / 2, wy + wh / 2, ww * 1.4);
+            wg.addColorStop(0, "#fff8cc");
+            wg.addColorStop(0.65, "#f5be49");
+            wg.addColorStop(1, "rgba(245, 190, 73, 0)");
+            ctx.fillStyle = wg;
+            ctx.fillRect(wx - 8, wy - 8, ww + 16, wh + 16);
+
+            ctx.fillStyle = "#ffdf78";
+            ctx.fillRect(wx, wy, ww, wh);
+            ctx.strokeStyle = "#3a2112";
+            ctx.lineWidth = 2;
+            ctx.strokeRect(wx, wy, ww, wh);
+          }
+        }
+
+        // Snow roof
+        ctx.fillStyle = "#eef6f2";
+        ctx.beginPath();
+        ctx.moveTo(x - 16, y - h);
+        ctx.lineTo(x + w * 0.5 + roofShift, y - h - h * 0.48);
+        ctx.lineTo(x + w + 16, y - h);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = "#4d2c19";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        // Chimney + soft smoke
+        ctx.fillStyle = "#7a3b2e";
+        ctx.fillRect(x + w * 0.7, y - h - h * 0.42, 22, 42);
+        ctx.fillStyle = "rgba(235, 244, 240, 0.22)";
+        ctx.beginPath();
+        ctx.arc(x + w * 0.75, y - h - h * 0.58, 18, 0, Math.PI * 2);
+        ctx.arc(x + w * 0.82, y - h - h * 0.76, 26, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      function drawLamppost(ctx, x, y, scale) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(scale, scale);
+        const glow = ctx.createRadialGradient(0, -110, 4, 0, -110, 75);
+        glow.addColorStop(0, "rgba(255, 236, 165, 0.9)");
+        glow.addColorStop(0.5, "rgba(245, 190, 73, 0.25)");
+        glow.addColorStop(1, "rgba(245, 190, 73, 0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(0, -110, 75, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#18241e";
+        ctx.fillRect(-3.5, -100, 7, 100);
+        ctx.fillStyle = "#ffe58f";
+        ctx.fillRect(-10, -122, 20, 24);
+        ctx.fillStyle = "#18241e";
+        ctx.beginPath();
+        ctx.moveTo(-15, -122);
+        ctx.lineTo(0, -136);
+        ctx.lineTo(15, -122);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawSantaAndSleigh(ctx, cx, cy) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(-0.14);
+
+        // Sparkle trail
+        for (let i = 0; i < 65; i++) {
+          const tx = -i * 6.5 - Math.random() * 12;
+          const ty = Math.sin(i * 0.14) * 14 + (Math.random() - 0.5) * 16;
+          ctx.fillStyle = `rgba(255, 235, 160, ${Math.max(0.08, 0.85 - i * 0.013)})`;
+          ctx.beginPath();
+          ctx.arc(tx, ty, 1.5 + Math.random() * 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Sleigh
+        ctx.strokeStyle = "#e8c86e";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(-58, 22);
+        ctx.lineTo(44, 22);
+        ctx.quadraticCurveTo(60, 22, 64, 8);
+        ctx.stroke();
+
+        ctx.fillStyle = "#a81c26";
+        ctx.beginPath();
+        ctx.moveTo(-48, -12);
+        ctx.quadraticCurveTo(-40, 16, 26, 16);
+        ctx.lineTo(52, -14);
+        ctx.closePath();
+        ctx.fill();
+
+        // Santa
+        ctx.fillStyle = "#c92430";
+        ctx.beginPath();
+        ctx.arc(2, -16, 17, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#f7f3e8";
+        ctx.beginPath();
+        ctx.arc(4, -27, 7, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 4 Reindeer silhouettes
+        for (let r = 0; r < 4; r++) {
+          const rx = 105 + r * 54;
+          const ry = -6 - r * 9 + Math.sin(r * 1.4) * 4;
+          ctx.strokeStyle = "#e5c56b";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(52, -6);
+          ctx.lineTo(rx, ry);
+          ctx.stroke();
+
+          ctx.fillStyle = "#9b6239";
+          ctx.beginPath();
+          ctx.ellipse(rx, ry, 18, 8, -0.1, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(rx + 18, ry - 8, 6.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#d9b452";
+          ctx.beginPath();
+          ctx.moveTo(rx + 18, ry - 13);
+          ctx.lineTo(rx + 12, ry - 26);
+          ctx.moveTo(rx + 20, ry - 13);
+          ctx.lineTo(rx + 28, ry - 25);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function generateCardDataURL() {
+        const c = document.createElement("canvas");
+        c.width = 1080;
+        c.height = 1440;
+        const ctx = c.getContext("2d");
+
+        // Forest green gradient
+        const bg = ctx.createRadialGradient(540, 620, 80, 540, 720, 960);
+        bg.addColorStop(0, "#1d5739");
+        bg.addColorStop(0.55, "#113824");
+        bg.addColorStop(1, "#071a10");
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, c.width, c.height);
+
+        // Double gold frame border
+        ctx.strokeStyle = "#e4c365";
+        ctx.lineWidth = 5;
+        ctx.strokeRect(36, 36, c.width - 72, c.height - 72);
+        ctx.lineWidth = 2;
+        ctx.strokeRect(54, 54, c.width - 108, c.height - 108);
+
+        // Corner holly & filigree
+        drawGoldFiligreeCorner(ctx, 68, 68, 1.2, 1.2);
+        drawGoldFiligreeCorner(ctx, c.width - 68, 68, -1.2, 1.2);
+        drawGoldFiligreeCorner(ctx, 68, c.height - 68, 1.2, -1.2);
+        drawGoldFiligreeCorner(ctx, c.width - 68, c.height - 68, -1.2, -1.2);
+
+        drawHollyCluster(ctx, 130, 130, 1.65, 2.35);
+        drawHollyCluster(ctx, c.width - 130, 130, 1.65, -2.35);
+        drawHollyCluster(ctx, 130, c.height - 130, 1.65, 0.78);
+        drawHollyCluster(ctx, c.width - 130, c.height - 130, 1.65, -0.78);
+
+        // Santa & sleigh
+        drawSantaAndSleigh(ctx, 540, 275);
+
+        // Greeting typography
+        ctx.save();
+        ctx.textAlign = "center";
+        const goldText = ctx.createLinearGradient(0, 420, 0, 660);
+        goldText.addColorStop(0, "#fff6d1");
+        goldText.addColorStop(0.55, "#e6c465");
+        goldText.addColorStop(1, "#b68822");
+        ctx.fillStyle = goldText;
+        ctx.shadowColor = "rgba(0,0,0,0.6)";
+        ctx.shadowBlur = 12;
+
+        ctx.font = "84px 'Great Vibes', Georgia, serif";
+        ctx.fillText("Merry Christmas", 540, 505);
+        ctx.font = "italic 50px 'Cormorant Garamond', Georgia, serif";
+        ctx.fillText("&", 540, 565);
+        ctx.font = "84px 'Great Vibes', Georgia, serif";
+        ctx.fillText("Happy New Year", 540, 645);
+
+        ctx.shadowBlur = 6;
+        ctx.fillStyle = "#f4ebd0";
+        ctx.font = "500 30px 'Cormorant Garamond', Georgia, serif";
+        ctx.fillText("Wishing you a season filled with warmth,", 540, 725);
+        ctx.fillText("joy, and memorable moments.", 540, 764);
+        ctx.fillText("May the coming year bring new successes,", 540, 818);
+        ctx.fillText("smooth operations, and endless happiness.", 540, 857);
+
+        ctx.fillStyle = "#e8c86e";
+        ctx.font = "italic 600 44px 'Great Vibes', Georgia, serif";
+        ctx.fillText("Ops Ex & Logs", 540, 932);
+        ctx.restore();
+
+        // European Christmas village
+        drawPineTree(ctx, 185, 1265, 220, 130, true);
+        drawPineTree(ctx, 895, 1265, 220, 130, true);
+        drawVillageHouse(ctx, 145, 1245, 195, 155, -8);
+        drawVillageHouse(ctx, 330, 1255, 165, 135, 6);
+        drawVillageHouse(ctx, 575, 1250, 150, 125, 0);
+        drawVillageHouse(ctx, 735, 1245, 195, 155, 8);
+
+        // Church spire
+        ctx.fillStyle = "#ddd0b8";
+        ctx.fillRect(495, 1085, 76, 165);
+        ctx.fillStyle = "#eef6f2";
+        ctx.beginPath();
+        ctx.moveTo(488, 1085);
+        ctx.lineTo(533, 975);
+        ctx.lineTo(578, 1085);
+        ctx.closePath();
+        ctx.fill();
+
+        // Snowy ground & winding path
+        const snowGround = ctx.createLinearGradient(0, 1215, 0, 1390);
+        snowGround.addColorStop(0, "#d7e6e0");
+        snowGround.addColorStop(1, "#f4f9f7");
+        ctx.fillStyle = snowGround;
+        ctx.beginPath();
+        ctx.moveTo(54, 1235);
+        ctx.quadraticCurveTo(540, 1200, 1026, 1235);
+        ctx.lineTo(1026, 1386);
+        ctx.lineTo(54, 1386);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = "#c4d4d8";
+        ctx.beginPath();
+        ctx.moveTo(475, 1240);
+        ctx.quadraticCurveTo(540, 1280, 620, 1386);
+        ctx.lineTo(395, 1386);
+        ctx.quadraticCurveTo(455, 1285, 475, 1240);
+        ctx.fill();
+
+        // Lampposts
+        drawLamppost(ctx, 255, 1315, 0.92);
+        drawLamppost(ctx, 515, 1275, 0.52);
+        drawLamppost(ctx, 795, 1318, 0.98);
+
+        return c.toDataURL("image/jpeg", 0.92);
+      }
+
+      // Render embedded painterly artwork immediately
+      document.getElementById("envelopeImg").src = generateEnvelopeDataURL();
+      document.getElementById("cardImg").src = generateCardDataURL();
+
+      /* ======================================================================
+         INTERACTION, SPARKLE BURST, QR MODAL, MUSIC & SNOW
+         ====================================================================== */
+      const envelopeStage = document.getElementById("envelopeStage");
+      const envelopeCard = document.getElementById("envelopeCard");
+      const openBtn = document.getElementById("openBtn");
+      const scanQrInlineBtn = document.getElementById("scanQrInlineBtn");
+      const cardStage = document.getElementById("cardStage");
+      const replayBtn = document.getElementById("replayBtn");
+
+      const qrBtn = document.getElementById("qrBtn");
+      const qrModal = document.getElementById("qrModal");
+      const closeQrBtn = document.getElementById("closeQrBtn");
+      const qrcodeContainer = document.getElementById("qrcodeContainer");
+      const copyLinkBtn = document.getElementById("copyLinkBtn");
+      const toast = document.getElementById("toast");
+
+      const musicBtn = document.getElementById("musicBtn");
+      const musicLabel = document.getElementById("musicLabel");
+
+      let isOpening = false;
+      let musicPlaying = false;
+      let audioCtx = null;
+      let musicTimer = null;
+
+      const burstCanvas = document.getElementById("burstCanvas");
+      const bCtx = burstCanvas.getContext("2d");
+      let bParticles = [];
+      let bAnimId = null;
+
+      function triggerSparkleBurst(targetEl) {
+        const rect = targetEl.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        bParticles = [];
+        for (let i = 0; i < 52; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = Math.random() * 6.2 + 1.8;
+          bParticles.push({
+            x: cx,
+            y: cy,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 1.2,
+            size: Math.random() * 3.8 + 1.4,
+            alpha: 1,
+            decay: Math.random() * 0.02 + 0.013,
+            color: i % 3 === 0 ? "#fff7d6" : "#f2d680"
+          });
+        }
+        if (bAnimId) cancelAnimationFrame(bAnimId);
+        animateBurst();
+      }
+
+      function animateBurst() {
+        bCtx.clearRect(0, 0, burstCanvas.width, burstCanvas.height);
+        for (let i = bParticles.length - 1; i >= 0; i--) {
+          const p = bParticles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.07;
+          p.alpha -= p.decay;
+          if (p.alpha <= 0) {
+            bParticles.splice(i, 1);
+            continue;
+          }
+          bCtx.save();
+          bCtx.globalAlpha = p.alpha;
+          bCtx.fillStyle = p.color;
+          bCtx.beginPath();
+          bCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          bCtx.fill();
+          bCtx.restore();
+        }
+        if (bParticles.length > 0) {
+          bAnimId = requestAnimationFrame(animateBurst);
+        } else {
+          bCtx.clearRect(0, 0, burstCanvas.width, burstCanvas.height);
+        }
+      }
+
+      function openLetter() {
+        if (isOpening) return;
+        isOpening = true;
+        triggerSparkleBurst(envelopeCard);
+        envelopeCard.classList.add("opening");
+
+        setTimeout(() => {
+          envelopeStage.classList.add("hidden-stage");
+          cardStage.classList.remove("hidden-stage");
+          replayBtn.classList.remove("hidden");
+        }, 560);
+      }
+
+      function replayFlow() {
+        cardStage.classList.add("hidden-stage");
+        envelopeCard.classList.remove("opening");
+        envelopeStage.classList.remove("hidden-stage");
+        replayBtn.classList.add("hidden");
+        isOpening = false;
+      }
+
+      envelopeCard.addEventListener("click", openLetter);
+      envelopeCard.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openLetter();
+        }
+      });
+      openBtn.addEventListener("click", openLetter);
+      replayBtn.addEventListener("click", replayFlow);
+
+      function openQrModal() {
+        const url = window.location.href || "https://example.com";
+        qrcodeContainer.innerHTML = "";
+        if (typeof QRCode !== "undefined") {
+          try {
+            new QRCode(qrcodeContainer, {
+              text: url,
+              width: 184,
+              height: 184,
+              colorDark: "#06140d",
+              colorLight: "#ffffff",
+              correctLevel: QRCode.CorrectLevel.M
+            });
+          } catch (e) {
+            qrcodeContainer.textContent = url;
+          }
+        } else {
+          qrcodeContainer.textContent = url;
+        }
+        qrModal.classList.add("open");
+      }
+
+      function closeQrModal() {
+        qrModal.classList.remove("open");
+      }
+
+      function showToast(msg) {
+        toast.textContent = msg;
+        toast.classList.add("show");
+        setTimeout(() => toast.classList.remove("show"), 2100);
+      }
+
+      qrBtn.addEventListener("click", openQrModal);
+      scanQrInlineBtn.addEventListener("click", openQrModal);
+      closeQrBtn.addEventListener("click", closeQrModal);
+      qrModal.addEventListener("click", (e) => {
+        if (e.target === qrModal) closeQrModal();
+      });
+
+      copyLinkBtn.addEventListener("click", () => {
+        const ta = document.createElement("textarea");
+        ta.value = window.location.href || "";
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand("copy");
+          showToast("Card link copied!");
+        } catch (err) {
+          showToast("Copy unavailable in this browser.");
+        }
+        document.body.removeChild(ta);
+      });
+
+      const melody = [
+        [659.25, 0.36], [659.25, 0.36], [659.25, 0.72],
+        [659.25, 0.36], [659.25, 0.36], [659.25, 0.72],
+        [659.25, 0.36], [783.99, 0.36], [523.25, 0.54], [587.33, 0.2], [659.25, 0.9],
+        [698.46, 0.36], [698.46, 0.36], [698.46, 0.52], [698.46, 0.2],
+        [698.46, 0.36], [659.25, 0.36], [659.25, 0.36], [659.25, 0.2], [659.25, 0.2],
+        [659.25, 0.36], [587.33, 0.36], [587.33, 0.36], [659.25, 0.36], [587.33, 0.72], [783.99, 0.72]
+      ];
+      let noteIdx = 0;
+
+      function playChimeNote(freq, dur) {
+        if (!audioCtx || !musicPlaying) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(0.055, now + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + dur * 1.45);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + dur * 1.5);
+      }
+
+      function scheduleNextNote() {
+        if (!musicPlaying) return;
+        const [freq, dur] = melody[noteIdx];
+        playChimeNote(freq, dur);
+        noteIdx = (noteIdx + 1) % melody.length;
+        musicTimer = setTimeout(scheduleNextNote, dur * 1000);
+      }
+
+      musicBtn.addEventListener("click", () => {
+        musicPlaying = !musicPlaying;
+        if (musicPlaying) {
+          if (!audioCtx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            audioCtx = new AC();
+          }
+          if (audioCtx.state === "suspended") audioCtx.resume();
+          musicLabel.textContent = "Music: On";
+          scheduleNextNote();
+        } else {
+          musicLabel.textContent = "Music: Off";
+          clearTimeout(musicTimer);
+        }
+      });
+
+      const snowCanvas = document.getElementById("snowCanvas");
+      const ctx = snowCanvas.getContext("2d");
+      let width = 0;
+      let height = 0;
+      const flakes = [];
+      const stars = [];
+
+      function resizeCanvases() {
+        width = snowCanvas.width = burstCanvas.width = window.innerWidth;
+        height = snowCanvas.height = burstCanvas.height = window.innerHeight;
+      }
+
+      function initSnowAndStars() {
+        flakes.length = 0;
+        stars.length = 0;
+        const count = Math.min(85, Math.floor((width * height) / 12000));
+        for (let i = 0; i < count; i++) {
+          flakes.push({
+            x: Math.random() * width,
+            y: Math.random() * height,
+            r: Math.random() * 2.2 + 0.8,
+            speedY: Math.random() * 0.65 + 0.25,
+            speedX: (Math.random() - 0.5) * 0.35,
+            alpha: Math.random() * 0.55 + 0.25,
+            sway: Math.random() * Math.PI * 2
+          });
+        }
+        for (let i = 0; i < 26; i++) {
+          stars.push({
+            x: Math.random() * width,
+            y: Math.random() * height * 0.72,
+            size: Math.random() * 4.5 + 2.5,
+            phase: Math.random() * Math.PI * 2,
+            speed: Math.random() * 0.025 + 0.012
+          });
+        }
+      }
+
+      function drawFourPointStar(x, y, size, alpha) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = "#f2d680";
+        ctx.beginPath();
+        for (let i = 0; i < 4; i++) {
+          ctx.lineTo(0, -size);
+          ctx.quadraticCurveTo(0, 0, size, 0);
+          ctx.rotate(Math.PI / 2);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function animateSnow() {
+        ctx.clearRect(0, 0, width, height);
+        for (const s of stars) {
+          s.phase += s.speed;
+          const alpha = 0.2 + (Math.sin(s.phase) * 0.5 + 0.5) * 0.65;
+          drawFourPointStar(s.x, s.y, s.size, alpha);
+        }
+        for (const f of flakes) {
+          f.sway += 0.012;
+          f.y += f.speedY;
+          f.x += f.speedX + Math.sin(f.sway) * 0.22;
+          if (f.y > height + 6) {
+            f.y = -6;
+            f.x = Math.random() * width;
+          }
+          if (f.x > width + 6) f.x = -6;
+          if (f.x < -6) f.x = width + 6;
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(255, 250, 238, ${f.alpha})`;
+          ctx.fill();
+        }
+        requestAnimationFrame(animateSnow);
+      }
+
+      window.addEventListener("resize", () => {
+        resizeCanvases();
+        initSnowAndStars();
+      });
+
+      window.onload = function () {
+        resizeCanvases();
+        initSnowAndStars();
+        animateSnow();
+      };
+    })();
+  </script>
+</body>
+</html>
